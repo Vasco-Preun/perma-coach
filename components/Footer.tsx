@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { motion } from 'framer-motion'
+import { AnalyticsPreferences } from '@/components/AnalyticsConsent'
 import { fadeInUp } from '@/lib/animations'
 
 const footerLinks = {
@@ -91,6 +92,7 @@ export default function Footer() {
               Contact
             </h4>
             <ul className="space-y-4">
+              <li className="empty:hidden"><AnalyticsPreferences /></li>
               {footerLinks.legal.map((link) => (
                 <li key={link.href}>
                   <Link

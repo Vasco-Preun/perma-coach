@@ -218,7 +218,7 @@ export default function AdminPage() {
                   Gérez les formations et événements affichés sur le site
                 </p>
               </div>
-              <div className="flex items-center gap-4">
+              <div className="flex flex-wrap items-center gap-4">
                 <Button
                   as="a"
                   href="/admin/boutique"
@@ -236,6 +236,10 @@ export default function AdminPage() {
                   className="border-green-700 text-green-700 hover:bg-green-50"
                 >
                   Suivi commandes
+                </Button>
+                <Button as="a" href="/admin/statistiques" variant="outline"
+                  size="lg" className="border-green-700 text-green-700 hover:bg-green-50">
+                  Statistiques
                 </Button>
                 <Button
                   onClick={saveEvents}
