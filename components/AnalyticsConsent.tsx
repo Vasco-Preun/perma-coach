@@ -63,6 +63,22 @@ export default function AnalyticsConsent({ measurementId }: { measurementId: str
     if (previous.current === pathname) return
 
     const browser = window as AnalyticsWindow
+    let referrer = ''
+    if (!previous.current && document.referrer) {
+      try {
+        const source = new URL(document.referrer)
+        if (['https:', 'http:'].includes(source.protocol) && source.origin !== location.origin) {
+          referrer = source.origin
+        }
+      } catch {
+        // Ignore malformed referrers rather than interrupting the consent flow.
+      }
+    }
+    const page = {
+      page_location: location.origin + pathname,
+      page_referrer: referrer,
+      page_title: document.title,
+    }
     if (!browser.gtag) {
       // Google reads the argument objects queued before its script loads.
       browser.dataLayer = browser.dataLayer || []
@@ -75,6 +91,7 @@ export default function AnalyticsConsent({ measurementId }: { measurementId: str
       })
       browser.gtag('js', new Date())
       browser.gtag('config', measurementId, {
+        ...page,
         send_page_view: false,
         allow_google_signals: false,
         allow_ad_personalization_signals: false,
@@ -85,20 +102,14 @@ export default function AnalyticsConsent({ measurementId }: { measurementId: str
       script.async = true
       script.src = 'https://www.googletagmanager.com/gtag/js?id=' + measurementId
       document.head.appendChild(script)
+    } else {
+      // Keep automatic engagement events free of URL queries and fragments too.
+      browser.gtag('config', measurementId, { ...page, send_page_view: false, update: true })
     }
 
-    let referrer = ''
-    if (!previous.current && document.referrer) {
-      const source = new URL(document.referrer)
-      if (['https:', 'http:'].includes(source.protocol) && source.origin !== location.origin) {
-        referrer = source.origin
-      }
-    }
     browser.gtag('event', 'page_view', {
       send_to: measurementId,
-      page_location: location.origin + pathname,
-      page_referrer: referrer,
-      page_title: document.title,
+      ...page,
     })
     previous.current = pathname
   }, [allowedHost, choice, measurementId, pathname])
