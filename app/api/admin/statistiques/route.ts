@@ -1,16 +1,11 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { getAnalyticsReport } from '@/lib/analytics'
+import { adminAuthConfigured, verifyAdminSession } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic'
 
 function response(body: object, status = 200) {
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } })
-}
-
-function matchesSecret(candidate: string, secret: string) {
-  const digest = (value: string) => createHash('sha256').update(value).digest()
-  return timingSafeEqual(digest(candidate), digest(secret))
 }
 
 function dateValue(value: unknown): number {
@@ -20,14 +15,12 @@ function dateValue(value: unknown): number {
 }
 
 export async function POST(request: NextRequest) {
-  const secret = process.env.ANALYTICS_ADMIN_PASSWORD
-  if (!secret || secret.length < 24) {
+  if (!adminAuthConfigured()) {
     return response({ code: 'not_configured', message: 'Les statistiques attendent leur configuration.' }, 503)
   }
 
-  const authorization = request.headers.get('authorization') ?? ''
-  if (!authorization.startsWith('Bearer ') || !matchesSecret(authorization.slice(7), secret)) {
-    return response({ message: 'Code d’accès aux statistiques incorrect.' }, 401)
+  if (!verifyAdminSession(request)) {
+    return response({ message: 'Connectez-vous à l’administration pour consulter les statistiques.' }, 401)
   }
 
   const input = await request.json().catch(() => null)

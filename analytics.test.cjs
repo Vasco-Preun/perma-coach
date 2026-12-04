@@ -151,14 +151,16 @@ test('consent: withdrawal removes audience cookies and disables collection', () 
 })
 
 test('server: unauthorized, malformed dates and missing configuration fail closed', async () => {
-  const secret = 'test-password-at-least-24-characters'
   let calls = 0
-  const env = { ANALYTICS_ADMIN_PASSWORD: secret }
+  const env = { ADMIN_PASSWORD: 'existing-admin-test-code', ADMIN_SESSION_SECRET: 'test-session-signing-secret-long-enough' }
+  const auth = moduleFrom('lib/auth.ts', {}, { process: { env } })
+  const session = auth.createAdminSession()
   const route = moduleFrom('app/api/admin/statistiques/route.ts', {
     'next/server': { NextResponse: { json: (body, options) => ({ body, ...options }) } },
     '@/lib/analytics': { getAnalyticsReport: async () => { calls++; return null } },
+    '@/lib/auth': auth,
   }, { process: { env } })
-  const request = (password, body) => ({ headers: { get: () => password ? 'Bearer ' + password : null }, json: async () => body })
+  const request = (cookie, body) => ({ headers: new Headers(cookie ? { cookie: auth.adminCookieName + '=' + cookie } : {}), json: async () => body })
   assert.equal((await route.POST(request(null, {}))).status, 401)
   assert.equal((await route.POST(request('wrong', {}))).status, 401)
   for (const body of [
@@ -166,13 +168,64 @@ test('server: unauthorized, malformed dates and missing configuration fail close
     { startDate: '2026-02-02', endDate: '2026-02-01' },
     { startDate: '2020-01-01', endDate: '2026-01-01' },
     { startDate: '9999-01-01', endDate: '9999-01-01' },
-  ]) assert.equal((await route.POST(request(secret, body))).status, 400)
+  ]) assert.equal((await route.POST(request(session, body))).status, 400)
   assert.equal(calls, 0)
-  const result = await route.POST(request(secret, { startDate: '2026-01-01', endDate: '2026-01-01' }))
+  const result = await route.POST(request(session, { startDate: '2026-01-01', endDate: '2026-01-01' }))
   assert.equal(result.status, 503)
   assert.equal(result.headers['Cache-Control'], 'private, no-store')
-  delete env.ANALYTICS_ADMIN_PASSWORD
-  assert.equal((await route.POST(request(secret, {}))).status, 503)
+  delete env.ADMIN_SESSION_SECRET
+  assert.equal((await route.POST(request(session, {}))).status, 503)
+})
+
+test('admin session: shared access, signature tampering, expiry and password rotation', () => {
+  let now = Date.now()
+  class Clock extends Date { static now() { return now } }
+  const env = { ADMIN_PASSWORD: 'existing-admin-test-code', ADMIN_SESSION_SECRET: 'test-session-signing-secret-long-enough' }
+  const auth = moduleFrom('lib/auth.ts', {}, { process: { env }, Date: Clock })
+  const token = auth.createAdminSession()
+  const request = (value, origin) => new Request('https://example.com/api/admin/orders', { headers: {
+    cookie: auth.adminCookieName + '=' + value, ...(origin ? { origin } : {}),
+  } })
+  assert.equal(auth.verifyAdminSession(request(token)), true)
+  assert.equal(auth.verifyAdminAuth(request(token)), true)
+  assert.equal(auth.verifyAdminAuth(request(token, 'https://attacker.example')), false)
+  assert.equal(auth.verifyAdminSession(request(token + '.extra')), false)
+  assert.equal(auth.verifyAdminSession(request(token.slice(0, -1) + '!')), false)
+  env.ADMIN_PASSWORD = 'changed-test-code'
+  assert.equal(auth.verifyAdminSession(request(token)), false)
+  env.ADMIN_PASSWORD = 'existing-admin-test-code'
+  now += (auth.adminSessionDuration + 1) * 1000
+  assert.equal(auth.verifyAdminSession(request(token)), false)
+})
+
+test('admin login: existing code creates an HttpOnly shared session; logout and throttling', async () => {
+  const env = { ADMIN_PASSWORD: 'existing-admin-test-code', ADMIN_SESSION_SECRET: 'test-session-signing-secret-long-enough' }
+  const auth = moduleFrom('lib/auth.ts', {}, { process: { env } })
+  const route = moduleFrom('app/api/admin/session/route.ts', {
+    '@/lib/auth': auth,
+    'next/server': { NextResponse: { json: (body, options) => {
+      const result = { body, status: 200, ...options, cookie: undefined }
+      result.cookies = { set: (name, value, settings) => { result.cookie = { name, value, settings } } }
+      return result
+    } } },
+  }, { process: { env } })
+  const request = (password, origin = 'https://example.com', ip = 'test') => ({
+    headers: new Headers({ origin, 'x-real-ip': ip }), url: 'https://example.com/api/admin/session', nextUrl: new URL('https://example.com/api/admin/session'),
+    json: async () => ({ password }),
+  })
+  assert.equal((await route.POST(request(env.ADMIN_PASSWORD, 'https://attacker.example'))).status, 403)
+  assert.equal((await route.POST(request('wrong'))).status, 401)
+  const login = await route.POST(request(env.ADMIN_PASSWORD))
+  assert.equal(login.status, 200)
+  assert.equal(login.cookie.settings.httpOnly, true)
+  assert.equal(login.cookie.settings.secure, true)
+  assert.equal(login.cookie.settings.sameSite, 'strict')
+  assert.equal(login.cookie.name, auth.adminCookieName)
+  assert.equal(auth.verifyAdminSession(new Request('https://example.com', { headers: { cookie: login.cookie.name + '=' + login.cookie.value } })), true)
+  const logout = await route.DELETE(request(''))
+  assert.equal(logout.cookie.settings.maxAge, 0)
+  for (let i = 0; i < 10; i++) assert.equal((await route.POST(request('wrong', 'https://example.com', 'limited'))).status, 401)
+  assert.equal((await route.POST(request('wrong', 'https://example.com', 'limited'))).status, 429)
 })
 
 test('GA4: signed OAuth, real API request schema, conversion and token reuse', async () => {

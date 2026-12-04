@@ -1,5 +1,7 @@
 'use client'
 
+import { hasAdminSession, loginAdmin } from '@/lib/admin-client'
+
 import { useEffect, useMemo, useState } from 'react'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
@@ -99,17 +101,24 @@ export default function AdminCommandesPage() {
   const [statusFilter, setStatusFilter] = useState<OrderStatus>('paid')
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
-  const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || 'lesjardinsduclos26'
+  useEffect(() => {
+    void hasAdminSession().then(authenticated => {
+      if (authenticated) {
+        setIsAuthenticated(true)
+        void loadOrders()
+      }
+    })
+  }, [])
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (password === ADMIN_PASSWORD) {
+    try {
+      await loginAdmin(password)
       setIsAuthenticated(true)
-      localStorage.setItem('admin_authenticated', 'true')
       setPassword('')
       void loadOrders()
-    } else {
-      setMessage({ type: 'error', text: 'Mot de passe incorrect' })
+    } catch (error) {
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Connexion impossible' })
     }
   }
 
@@ -117,11 +126,7 @@ export default function AdminCommandesPage() {
     setLoading(true)
     setMessage(null)
     try {
-      const response = await fetch('/api/admin/orders', {
-        headers: {
-          Authorization: `Bearer ${ADMIN_PASSWORD}`,
-        },
-      })
+      const response = await fetch('/api/admin/orders', { cache: 'no-store' })
       const data = await response.json().catch(() => [])
       if (!response.ok) {
         throw new Error(data?.error || 'Erreur de chargement')
