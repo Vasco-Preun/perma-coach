@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
+import { AnalyticsPreferences } from '@/components/AnalyticsConsent'
 import Section from '@/components/ui/Section'
 import ScrollReveal from '@/components/ScrollReveal'
 
@@ -86,7 +87,7 @@ export default function PolitiqueConfidentialitePage() {
                   <div>
                     <h3 className="text-xl font-semibold text-[#1a1a1a] mb-3">3.4. Données de navigation</h3>
                     <p className="ml-4">
-                      Lors de votre visite sur le Site, nous collectons automatiquement certaines données techniques (adresse IP, type de navigateur, pages visitées, durée de visite) via des cookies et technologies similaires, dans le respect de votre consentement.
+                      Si vous y consentez, Google Analytics 4 utilise des identifiants de mesure et des informations sur les pages consultées, la durée de visite, la provenance, la localisation approximative et le type d’appareil. Google reçoit l’adresse IP pour établir la localisation approximative. La mesure d’audience nous aide à améliorer le site.
                     </p>
                   </div>
                 </section>
@@ -135,6 +136,7 @@ export default function PolitiqueConfidentialitePage() {
                   <ul className="list-disc list-inside space-y-2 ml-4 mb-4">
                     <li><strong>Perma-coach :</strong> personnel autorisé pour la gestion des commandes et la relation client</li>
                     <li><strong>Prestataires de paiement :</strong> Stripe et PayPal pour le traitement sécurisé des paiements</li>
+                    <li><strong>Mesure d’audience :</strong> Google, lorsque vous acceptez les cookies de statistiques.</li>
                     <li><strong>Hébergeur du site :</strong> Vercel Inc. pour l'hébergement du Site</li>
                     <li><strong>Autorités compétentes :</strong> en cas d'obligation légale ou de réquisition judiciaire</li>
                   </ul>
@@ -153,7 +155,7 @@ export default function PolitiqueConfidentialitePage() {
                   <ul className="list-disc list-inside space-y-2 ml-4 mb-4">
                     <li><strong>Données de commande :</strong> 10 ans à compter de la dernière transaction (obligation comptable et fiscale)</li>
                     <li><strong>Données de contact :</strong> 3 ans à compter du dernier contact</li>
-                    <li><strong>Données de navigation (cookies) :</strong> 13 mois maximum</li>
+                    <li><strong>Cookies d’audience et choix de consentement :</strong> 6 mois maximum</li>
                     <li><strong>Données de paiement :</strong> conservées par nos prestataires selon leurs propres politiques de conservation</li>
                   </ul>
                   <p>
@@ -260,6 +262,7 @@ export default function PolitiqueConfidentialitePage() {
               <ScrollReveal direction="up" delay={1000}>
                 <section>
                   <h2 className="text-2xl md:text-3xl font-serif text-[#1a1a1a] mb-4 mt-8">10. Cookies</h2>
+                  <p className="mb-4">Vous pouvez accepter, refuser ou retirer votre accord à la mesure d’audience depuis le bandeau ou le lien « Gérer mes cookies » en pied de page. Votre choix est conservé pendant six mois. <AnalyticsPreferences /></p>
                   <p className="mb-4">
                     Le Site utilise des cookies pour améliorer votre expérience de navigation. Un cookie est un petit fichier texte déposé sur votre terminal lors de la visite d'un site.
                   </p>

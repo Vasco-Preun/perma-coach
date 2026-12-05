@@ -8,6 +8,7 @@ import Section from '@/components/ui/Section'
 import Button from '@/components/ui/Button'
 import GlassCard from '@/components/GlassCard'
 import type { Event } from '@/lib/data'
+import { hasAdminSession, loginAdmin } from '@/lib/admin-client'
 
 export default function AdminPage() {
   const [events, setEvents] = useState<Event[]>([])
@@ -17,26 +18,28 @@ export default function AdminPage() {
   const [uploadingImageForEventId, setUploadingImageForEventId] = useState<string | null>(null)
   const [message, setMessage] = useState<{ type: 'success' | 'error' | 'info', text: string } | null>(null)
 
-  const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || 'lesjardinsduclos26'
+  useEffect(() => {
+    void hasAdminSession().then(authenticated => {
+      if (authenticated) {
+        setIsAuthenticated(true)
+        void loadEvents()
+      }
+    })
+  }, [])
 
-  // Ne pas vérifier automatiquement le localStorage pour forcer la demande du mot de passe
-  // useEffect(() => {
-  //   const savedAuth = localStorage.getItem('admin_authenticated')
-  //   if (savedAuth === 'true') {
-  //     setIsAuthenticated(true)
-  //     loadEvents()
-  //   }
-  // }, [])
-
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (password === ADMIN_PASSWORD) {
+    try {
+      await loginAdmin(password)
       setIsAuthenticated(true)
-      localStorage.setItem('admin_authenticated', 'true')
-      loadEvents()
       setPassword('')
-    } else {
-      setMessage({ type: 'error', text: 'Mot de passe incorrect' })
+      if (new URLSearchParams(window.location.search).get('next') === 'statistiques') {
+        window.location.assign('/admin/statistiques')
+        return
+      }
+      void loadEvents()
+    } catch (error) {
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Connexion impossible' })
     }
   }
 
@@ -57,12 +60,10 @@ export default function AdminPage() {
     setLoading(true)
     setMessage(null)
     try {
-      const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || 'lesjardinsduclos26'
       const response = await fetch('/api/admin/events', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${ADMIN_PASSWORD}`
         },
         body: JSON.stringify(events),
       })
@@ -112,10 +113,8 @@ export default function AdminPage() {
       const formData = new FormData()
       formData.append('image', file)
       formData.append('folder', 'formations')
-      const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || 'lesjardinsduclos26'
       const response = await fetch('/api/admin/upload-image', {
         method: 'POST',
-        headers: { 'Authorization': `Bearer ${ADMIN_PASSWORD}` },
         body: formData,
       })
       const data = await response.json().catch(() => ({}))
@@ -218,7 +217,7 @@ export default function AdminPage() {
                   Gérez les formations et événements affichés sur le site
                 </p>
               </div>
-              <div className="flex items-center gap-4">
+              <div className="flex flex-wrap items-center gap-4">
                 <Button
                   as="a"
                   href="/admin/boutique"
@@ -236,6 +235,10 @@ export default function AdminPage() {
                   className="border-green-700 text-green-700 hover:bg-green-50"
                 >
                   Suivi commandes
+                </Button>
+                <Button as="a" href="/admin/statistiques" variant="outline"
+                  size="lg" className="border-green-700 text-green-700 hover:bg-green-50">
+                  Statistiques
                 </Button>
                 <Button
                   onClick={saveEvents}

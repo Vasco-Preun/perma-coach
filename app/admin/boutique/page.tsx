@@ -1,5 +1,7 @@
 'use client'
 
+import { hasAdminSession, loginAdmin } from '@/lib/admin-client'
+
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
@@ -49,25 +51,24 @@ export default function AdminBoutiquePage() {
   })
   const [uploadingImage, setUploadingImage] = useState(false)
 
-  const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || 'lesjardinsduclos26'
-
   useEffect(() => {
-    const savedAuth = localStorage.getItem('boutique_admin_authenticated')
-    if (savedAuth === 'true') {
-      setIsAuthenticated(true)
-      loadAllProducts()
-    }
+    void hasAdminSession().then(authenticated => {
+      if (authenticated) {
+        setIsAuthenticated(true)
+        void loadAllProducts()
+      }
+    })
   }, [])
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (password === ADMIN_PASSWORD) {
+    try {
+      await loginAdmin(password)
       setIsAuthenticated(true)
-      localStorage.setItem('boutique_admin_authenticated', 'true')
-      loadAllProducts()
+      void loadAllProducts()
       setPassword('')
-    } else {
-      setMessage({ type: 'error', text: 'Code incorrect' })
+    } catch (error) {
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Connexion impossible' })
     }
   }
 
@@ -175,9 +176,6 @@ export default function AdminBoutiquePage() {
 
       const response = await fetch('/api/admin/upload-image', {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${ADMIN_PASSWORD}`
-        },
         body: formData
       })
 
@@ -312,14 +310,12 @@ export default function AdminBoutiquePage() {
     setSaving(true)
     setMessage(null)
     try {
-      const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || 'lesjardinsduclos26'
       
       const [legumesRes, grainesRes, plantsRes] = await Promise.all([
         fetch('/api/legumes', {
           method: 'POST',
           headers: { 
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${ADMIN_PASSWORD}`
           },
           body: JSON.stringify(legumes),
         }),
@@ -327,7 +323,6 @@ export default function AdminBoutiquePage() {
           method: 'POST',
           headers: { 
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${ADMIN_PASSWORD}`
           },
           body: JSON.stringify(graines),
         }),
@@ -335,7 +330,6 @@ export default function AdminBoutiquePage() {
           method: 'POST',
           headers: { 
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${ADMIN_PASSWORD}`
           },
           body: JSON.stringify(plants),
         })
